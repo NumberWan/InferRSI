@@ -908,6 +908,15 @@
       "references/llama-numa-thread-readset.md": "748b254b3b043a5ddb0f480eb4a566854d27eedd7b111499863e9bf0a5a6951e"
     }
   },
+  "parallel-round-campaign": {
+    "header": {
+      "name": "parallel-round-campaign",
+      "description": "Use when one optimization campaign splits a model tree into disjoint lanes, then jointly accepts or retains the base. Reject a lane direction that names code absent from its glob, re-dispatch a lane that does not edit, and count every closed outer round toward a fixed budget."
+    },
+    "files": {
+      "SKILL.md": "73f18ff64bbf0a564ea2287919695a24017b0169e9f1b5a451d859bd31ade135"
+    }
+  },
   "performance-ceiling-analysis": {
     "header": {
       "name": "performance-ceiling-analysis",
@@ -1182,7 +1191,7 @@
       "description": "Use when a correct inference baseline misses a latency, throughput, memory or cost target. Compare compatible changes under the user's workload and quality gate."
     },
     "files": {
-      "SKILL.md": "bf5a137504566b6ee4eeaee18400d52aae99a1db3c8247dea7247d653103df0b"
+      "SKILL.md": "1f7912d400164e9d6b9bafa51db6ca25392caf418a035d962cc643678281fb74"
     }
   },
   "task-version-alignment": {
@@ -1203,7 +1212,7 @@
       "SKILL.md": "94b08de8f9666cf19c4f479da32cf6d40bd122a8689afcdac8cea55768e98a30",
       "references/NOTICE.md": "a81fb8c00576c86fe6c839d9bf2d4acd32d854ae9fa168ec6c6d9cf6ea2170dd",
       "references/capability-inventory.md": "e6bae7bbeecea8b16c9e911ac40aa385f181da855336e0ac1fe6d9ed1c3a52e9",
-      "references/licenses/op-plugin-LICENSE.txt": "325488df8d01b0601a46b395904b6ce72f4870cd608f49268904e994dab15f97",
+      "references/licenses/op-plugin-LICENSE.txt": "566be760a9fd1d873600ad22cef1e18090a62404fc6cbc8eab4ca147379d1877",
       "references/licenses/op-plugin-THIRD-PARTY.txt": "cb91e5fa816c6f6ff7a6a3cf32110c3402b1d4c76778de106130b227782013d0",
       "references/licenses/source-identities.json": "f1ee46af6bfcea7e41959ceab981515cf902fe7f1d11998e69145cb86d897c37",
       "references/licenses/torch-npu-LICENSE.txt": "99317d26c99c8037890c770fd67fa84cc78d210581ed563d3b1abe42976f47be",
