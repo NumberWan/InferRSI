@@ -59,6 +59,7 @@ symptom, then verify any result against the actual model, engine, OS and device.
 | The supplied benchmark lacks an agreed workload boundary or modality quality oracle. | `inference-benchmark-design` | Obtain a workload and parity protocol. Resolve the missing gate and measure the baseline before comparing candidates. |
 | A slow stage is visible but its contribution to the requested metric is unclear. | `performance-ceiling-analysis` | Estimate stage share and achievable headroom. Profile the next limiting stage if even eliminating this one cannot meet the target. |
 | Several legal changes could address the profiled limit. | `optimization-search-policy` | Obtain a ranked shortlist with mechanisms, expected signals and cost. Test one bounded candidate, then retain or revert it using the paired evidence. |
+| A lane direction names code missing from its glob, or a lane returns without a source edit. The campaign also has to decide whether a round that kept the old base still counts. | `parallel-round-campaign` | Reject the missing name and re-dispatch that lane inside the same outer round. Count every closed outer round toward the fixed budget, whether or not the incumbent changed. |
 | A prior trial appears to match the bottleneck or an earlier candidate failed. | `inference-optimization-casebook` | Retrieve the prior workload, decision and retry condition. Reuse its hypothesis only after comparing target conditions and retest on this run. |
 
 ## Acceptance and handoff

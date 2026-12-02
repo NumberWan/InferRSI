@@ -32,8 +32,8 @@ flowchart LR
     L --> T["tasks/"]
     T --> P["7 primary owners: task-day-0, task-performance, task-debug, task-accuracy,<br/>task-version-alignment, task-derived-engine, task-independent-engine"]
     T --> H["inference-task-router/ · legacy card paths"]
-    L --> S["80 supporting owners in systems/, playbooks/, workflows/, casebooks/"]
-    P & H & S --> O["One SKILL.md owns procedure and typed fields · 88 registered IDs"]
+    L --> S["81 supporting owners in systems/, playbooks/, workflows/, casebooks/"]
+    P & H & S --> O["One SKILL.md owns procedure and typed fields · 89 registered IDs"]
     L --> F["records/&lt;stable-id&gt;.json · 48 authored findings"]
     L --> CFG["config/ · aliases and research profiles"]
     L --> REG["skill-index.json · stable ID → owner and backend"]
@@ -54,8 +54,8 @@ flowchart TB
     D -->|Unknown owner| F["Find lexical ranker · ranked Collect / campaign capture share selector"]
     D -->|Need catalog scope| C["knowledge search · filter by repo, backend, scenario or tier"]
     C -->|Query| F
-    C -->|No query| B["Catalog by ID · 48 findings + 88 skill views<br/>default limit 10 · use --limit 136 for all"]
-    F --> A["Rank the existing searchable fields and procedure text<br/>Exclude 7 primary skills and legacy router before IDF and limits<br/>default 135 evidence owners · 80 skills + 48 findings + 7 cases"]
+    C -->|No query| B["Catalog by ID · 48 findings + 89 skill views<br/>default limit 10 · use --limit 137 for all"]
+    F --> A["Rank the existing searchable fields and procedure text<br/>Exclude 7 primary skills and legacy router before IDF and limits<br/>default 136 evidence owners · 81 skills + 48 findings + 7 cases"]
     I -->|Authored finding| E["Validate selected record and its dependencies<br/>retain linked-library bundle and pin checks when skill documents are declared"]
     I -->|Other exact owner| V["Check revision, device, model, flags and measurement against this run"]
     A --> H["Find card · limited caveats and withheld count<br/>next_read_content_bytes measures content at Find time"]
@@ -79,12 +79,12 @@ flowchart LR
         D["data/query_aliases.json + research_profiles/"]
     end
     subgraph NEW["PR · knowledge/data/skill_library/"]
-        N["tasks/ · 7 first-class primary owners + 1 compatibility router<br/>systems / playbooks / workflows / casebooks · 53 + 17 + 8 + 2"]
+        N["tasks/ · 7 first-class primary owners + 1 compatibility router<br/>systems / playbooks / workflows / casebooks · 53 + 18 + 8 + 2"]
         R["records/ · 48 authored findings<br/>IDs, tiers, sources and verification retained"]
-        V["Procedure and metadata in one SKILL.md<br/>88 runtime views · 1 registry + 2 generated inputs"]
+        V["Procedure and metadata in one SKILL.md<br/>89 runtime views · 1 registry + 2 generated inputs"]
         P["config/ · aliases + profiles"]
     end
-    A -->|move 80 supporting owners and add primary skills| N
+    A -->|move 81 supporting owners and add primary skills| N
     B -->|retain IDs and migrate linked paths| R
     C -->|generate views on demand| V
     D --> P
