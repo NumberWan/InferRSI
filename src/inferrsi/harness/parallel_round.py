@@ -12,7 +12,12 @@ gets ``{device}`` and ``{result}``; it must write
 candidate is built once in confinement; measurement is ``run_experiment`` with a
 confined ``execute``, so incumbent and candidate trials alternate AB/BA
 ``metric.repeats`` times each, and the optional ``validation`` runs once on the
-candidate. The composing application supplies ``make_assess`` so Harness never
+candidate. When the trial command is ``trial_wrap.py``, a ready-only boot runs
+on the candidate before an attempt is reserved. If that boot does not
+become ready, the lane receipt is ``rejected`` and the lane cap is still
+free, so the caller can submit one replacement. The joint close has no
+replacement step: a joint tree that does not become ready retains the
+incumbent and does not run the sample trials. The composing application supplies ``make_assess`` so Harness never
 imports Benchmark; that assess gives the verdict against ``metric.min_improvement_pct``.
 ``{device}`` is the held device identities joined with commas. Other text,
 including ``{result}`` inside ``build``, is passed through unchanged.
@@ -587,6 +592,56 @@ def _command(template: list[str], result: Path | None, device: str) -> tuple[str
     return tuple(part.replace("{result}", str(result)) for part in parts)
 
 
+_READY_PROBE_SECONDS = 720
+
+
+def _wants_ready_probe(plan: dict) -> bool:
+    """Only the AURA trial wrapper understands the ready-only argument."""
+    return any(str(part).endswith("trial_wrap.py") for part in plan.get("trial") or [])
+
+
+def _probe_candidate(
+    plan: dict,
+    candidate: Path,
+    probe_dir: Path,
+    devices: list[str],
+    deadline_utc: str,
+    *,
+    backend,
+    current,
+) -> str:
+    """Boot the candidate and stop before samples. Empty string means it became ready."""
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    result = probe_dir / "result.json"
+    argv = _command(plan["trial"], result, ",".join(devices)) + ("ready-only",)
+    remaining = min(
+        _READY_PROBE_SECONDS,
+        plan["command_timeout_seconds"],
+        seconds_remaining(deadline_utc, current()),
+    )
+    if remaining <= 0:
+        raise BudgetError("run deadline passed")
+    outcome = confined_execute(
+        argv,
+        candidate,
+        (probe_dir,),
+        (candidate,),
+        time.monotonic() + remaining,
+        backend=backend,
+        **_device_view(plan, devices),
+    )
+    if outcome.get("status") == "completed":
+        try:
+            body = json.loads(result.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return "ready probe wrote no result"
+        if body.get("status") == "ready":
+            return ""
+        return str(body.get("reason") or "candidate not ready")[:500]
+    detail = outcome.get("stderr") or outcome.get("error") or outcome.get("status") or "ready probe failed"
+    return str(detail).strip()[-500:] or "candidate not ready"
+
+
 def _record(round_dir: Path, ticket: str, **fields) -> dict:
     body = {"ticket": ticket, "synthetic": True, **fields}
     write_json(round_dir / "results" / f"{ticket}.json", body)
@@ -940,6 +995,42 @@ def _measure(
     reserved=None,
 ) -> dict:
     """``reserved`` is this ticket's surviving reservation from an interrupted serve."""
+    if reserved is None and _wants_ready_probe(plan):
+        # Boot before admit. A dead candidate must not charge the lane cap, so the
+        # caller can submit one replacement without raising ``cap``.
+        candidate = round_dir / "candidates" / ticket
+        materialize(incumbent, [overlay], candidate)
+        try:
+            seconds_remaining(lane["deadline_utc"], current())
+        except BudgetError as exc:
+            return _record(round_dir, ticket, status="rejected", reason=str(exc))
+        try:
+            ready_reason = _probe_candidate(
+                plan,
+                candidate,
+                round_dir / "runs" / ticket / "ready-probe",
+                devices,
+                lane["deadline_utc"],
+                backend=backend,
+                current=current,
+            )
+        except subprocess.TimeoutExpired as exc:
+            ready_reason = str(exc) or "ready probe timed out"
+        except UnreapedCommand as exc:
+            leases = DeviceLease(round_dir / "leases")
+            for device in devices:
+                leases.quarantine(device, f"{ticket}: {exc}")
+            return _record(round_dir, ticket, status="unsettled", reason=str(exc), devices=devices)
+        except (ConfinementUnavailable, BudgetError, ValueError) as exc:
+            return _record(round_dir, ticket, status="unsettled", reason=str(exc), devices=devices)
+        if ready_reason:
+            return _record(
+                round_dir,
+                ticket,
+                status="rejected",
+                reason=f"candidate not ready: {ready_reason}",
+                devices=devices,
+            )
     ledger = _load_ledger(round_dir, plan, lane)
     if reserved is not None:
         binding = reserved.binding
@@ -1277,6 +1368,25 @@ def _close_round_holding_lock(
         materialize(frozen, overlays, joint)
         failures: list[str] = []
         try:
+            if _wants_ready_probe(plan):
+                try:
+                    ready_reason = _probe_candidate(
+                        plan,
+                        joint,
+                        round_dir / "runs" / "joint-close-ready",
+                        devices,
+                        deadline_utc,
+                        backend=backend,
+                        current=current,
+                    )
+                except subprocess.TimeoutExpired as exc:
+                    ready_reason = str(exc) or "ready probe timed out"
+                if ready_reason:
+                    return finish(
+                        reason=f"joint candidate not ready: {ready_reason}",
+                        composed=composed,
+                        devices=devices,
+                    )
             if plan["build"]:
                 build_dir = joint / "build-output"
                 build_dir.mkdir(parents=True, exist_ok=True)
