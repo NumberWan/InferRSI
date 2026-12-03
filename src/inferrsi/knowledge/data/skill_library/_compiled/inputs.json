@@ -911,10 +911,10 @@
   "parallel-round-campaign": {
     "header": {
       "name": "parallel-round-campaign",
-      "description": "Use when one optimization campaign splits a model tree into disjoint lanes, then jointly accepts or retains the base. Reject a lane direction that names code absent from its glob, re-dispatch a lane that does not edit, and count every closed outer round toward a fixed budget."
+      "description": "Use when one optimization campaign splits a model tree into disjoint lanes, then jointly accepts or retains the base. Reject a direction that names code absent from its glob, re-dispatch a lane that does not edit, measure the stacked tree once on every device group that fits, and count every closed outer round toward a fixed budget."
     },
     "files": {
-      "SKILL.md": "73f18ff64bbf0a564ea2287919695a24017b0169e9f1b5a451d859bd31ade135"
+      "SKILL.md": "0ed873bf0b971940504cf2f1f96e5823ac76e310b2e94c8b199368ec6282b7c8"
     }
   },
   "performance-ceiling-analysis": {
