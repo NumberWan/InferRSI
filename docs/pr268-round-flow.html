@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PR268 · 一個大輪</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --ink: #1c1917;
+      --muted: #78716c;
+      --line: #d6d3d1;
+      --card: #fffcf7;
+      --host: #fff7ed;
+      --lane: #eff6ff;
+      --harness: #f0fdf4;
+      --agent: #c2410c;
+      --caller: #7c3aed;
+      --measure: #0f766e;
+      --close: #be123c;
+      --serif: "Iowan Old Style", "Palatino Linotype", "Noto Serif CJK TC", Georgia, serif;
+      --sans: "Avenir Next", "Segoe UI", "Noto Sans CJK TC", "PingFang TC", sans-serif;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.45;
+    }
+    .page {
+      width: min(1200px, calc(100% - 32px));
+      margin: 24px auto 64px;
+    }
+    .eyebrow {
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin: 0 0 8px;
+    }
+    h1 {
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: clamp(28px, 4vw, 40px);
+      margin: 0 0 8px;
+    }
+    .lede {
+      max-width: 46rem;
+      color: var(--muted);
+      margin: 0 0 20px;
+    }
+    .shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      .side { position: static; }
+    }
+    .board, .side {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(28, 25, 23, 0.04);
+    }
+    .board { padding: 14px; }
+    .side {
+      padding: 18px;
+      position: sticky;
+      top: 16px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 8px 14px;
+    }
+    button:hover { border-color: #a8a29e; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+    .stage-label {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .canvas-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+    }
+    svg {
+      display: block;
+      width: 980px;
+      max-width: none;
+      height: auto;
+    }
+    .zone-fill-host { fill: var(--host); }
+    .zone-fill-lane { fill: var(--lane); }
+    .zone-fill-harness { fill: var(--harness); }
+    .zone-label {
+      fill: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-family: var(--sans);
+    }
+    .box {
+      fill: #fff;
+      stroke: #a8a29e;
+      stroke-width: 1.2;
+    }
+    .box-title {
+      fill: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--sans);
+    }
+    .box-sub {
+      fill: var(--muted);
+      font-size: 11px;
+      font-family: var(--sans);
+    }
+    .edge {
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.22;
+      transition: opacity 120ms ease;
+      marker-end: url(#arrow);
+    }
+    .edge.on { opacity: 1; }
+    .edge.agent { stroke: var(--agent); }
+    .edge.caller { stroke: var(--caller); }
+    .edge.measure { stroke: var(--measure); }
+    .edge.close { stroke: var(--close); }
+    .edge.loop {
+      stroke: #57534e;
+      stroke-dasharray: 5 4;
+      marker-end: url(#arrow-loop);
+    }
+    .badge { cursor: pointer; }
+    .badge circle {
+      fill: #fff;
+      stroke: #57534e;
+      stroke-width: 1.5;
+    }
+    .badge text {
+      fill: var(--ink);
+      font-size: 11px;
+      font-family: var(--mono);
+      font-weight: 600;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .badge.on circle {
+      fill: var(--ink);
+      stroke: var(--ink);
+    }
+    .badge.on text { fill: #fff; }
+    .badge:focus { outline: none; }
+    .badge:focus circle {
+      stroke: var(--caller);
+      stroke-width: 2.5;
+    }
+    .step-id {
+      font-family: var(--serif);
+      font-size: 42px;
+      line-height: 1;
+      margin: 0 0 4px;
+    }
+    .step-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0 0 16px;
+    }
+    .kv { display: grid; gap: 12px; margin-bottom: 18px; }
+    .kv dt {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0 0 2px;
+    }
+    .kv dd { margin: 0; font-size: 14px; }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      background: #fff;
+      font-family: var(--mono);
+    }
+    .note {
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .legend i {
+      display: inline-block;
+      width: 18px;
+      height: 2px;
+      margin-right: 6px;
+      vertical-align: middle;
+      background: currentColor;
+    }
+    .legend .agent { color: var(--agent); }
+    .legend .caller { color: var(--caller); }
+    .legend .measure { color: var(--measure); }
+    .legend .close { color: var(--close); }
+    .legend .loop { color: #57534e; }
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .timeline button {
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: left;
+    }
+    .timeline strong { display: block; font-size: 12px; }
+    .timeline span { color: var(--muted); font-size: 11px; }
+    .timeline button.active span { color: #d6d3d1; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="eyebrow">PR268 · parallel_round</p>
+    <h1>一個大輪怎麼交接</h1>
+    <p class="lede">選邊上的編號，看這一手的發送方、接收方、目的和帶過去的東西。未滿 5 個大輪會回到主腦。</p>
+
+    <div class="shell">
+      <div class="board">
+        <div class="toolbar">
+          <button type="button" id="btn-play">播放</button>
+          <button type="button" id="btn-prev">上一步</button>
+          <button type="button" id="btn-next">下一步</button>
+          <button type="button" id="btn-all" class="active">全圖</button>
+          <div class="stage-label" id="stage-label">全圖</div>
+        </div>
+
+        <div class="canvas-wrap">
+          <svg viewBox="0 0 980 620" width="980" height="620" role="img" aria-label="PR268 一個大輪交接圖">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L10 5 L0 10 z" fill="#57534e" />
+              </marker>
+              <marker id="arrow-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L10 5 L0 10 z" fill="#57534e" />
+              </marker>
+            </defs>
+
+            <rect class="zone-fill-host" x="0" y="0" width="980" height="200" />
+            <rect class="zone-fill-lane" x="0" y="200" width="980" height="160" />
+            <rect class="zone-fill-harness" x="0" y="360" width="980" height="260" />
+
+            <text class="zone-label" x="24" y="28">主腦與呼叫方</text>
+            <text class="zone-label" x="24" y="224">五條 lane</text>
+            <text class="zone-label" x="24" y="384">harness · serve / close</text>
+
+            <!-- top row -->
+            <rect class="box" x="60" y="56" width="180" height="88" rx="12" />
+            <text class="box-title" x="78" y="92">主腦</text>
+            <text class="box-sub" x="78" y="114">讀 skill / history</text>
+
+            <rect class="box" x="320" y="56" width="200" height="88" rx="12" />
+            <text class="box-title" x="338" y="92">呼叫方</text>
+            <text class="box-sub" x="338" y="114">orchestrator</text>
+
+            <rect class="box" x="620" y="56" width="200" height="88" rx="12" />
+            <text class="box-title" x="638" y="92">history.md</text>
+            <text class="box-sub" x="638" y="114">跨輪實測摘要</text>
+
+            <!-- lanes -->
+            <rect class="box" x="60" y="248" width="860" height="84" rx="12" />
+            <text class="box-title" x="78" y="284">L1 · L2 · L3 · L4 · L5</text>
+            <text class="box-sub" x="78" y="306">各改自己的 glob；不准啟動伺服器</text>
+
+            <!-- harness -->
+            <rect class="box" x="60" y="416" width="170" height="88" rx="12" />
+            <text class="box-title" x="78" y="452">submit</text>
+            <text class="box-sub" x="78" y="474">出 ticket</text>
+
+            <rect class="box" x="290" y="416" width="200" height="88" rx="12" />
+            <text class="box-title" x="308" y="452">serve 量測</text>
+            <text class="box-sub" x="308" y="474">baseline → candidate</text>
+
+            <rect class="box" x="550" y="416" width="180" height="88" rx="12" />
+            <text class="box-title" x="568" y="452">close</text>
+            <text class="box-sub" x="568" y="474">PASS 疊上再量</text>
+
+            <rect class="box" x="790" y="416" width="130" height="88" rx="12" />
+            <text class="box-title" x="808" y="452">結果</text>
+            <text class="box-sub" x="808" y="474">晉升 / 保留</text>
+
+            <!-- edges stay in gutters -->
+            <!-- 01 brain -> caller -->
+            <path id="e01" class="edge agent" d="M240 100 H320" />
+            <!-- 02 caller -> history -->
+            <path id="e02" class="edge agent" d="M520 100 H620" />
+            <!-- 03 caller -> lanes -->
+            <path id="e03" class="edge caller" d="M420 144 V248" />
+            <!-- 04 lanes -> caller -->
+            <path id="e04" class="edge caller" d="M480 248 V180 H420 V144" />
+            <!-- 05 caller -> submit -->
+            <path id="e05" class="edge caller" d="M360 144 V200 H145 V416" />
+            <!-- 06 submit -> serve -->
+            <path id="e06" class="edge measure" d="M230 460 H290" />
+            <!-- 07 serve -> close -->
+            <path id="e07" class="edge measure" d="M490 460 H550" />
+            <!-- 08 close -> result -->
+            <path id="e08" class="edge close" d="M730 460 H790" />
+            <!-- 09 result back to brain -->
+            <path id="e09" class="edge loop" d="M855 416 V540 H30 V100 H60" />
+
+            <g class="badge" data-step="0" tabindex="0" transform="translate(280 100)"><circle r="14"/><text>01</text></g>
+            <g class="badge" data-step="1" tabindex="0" transform="translate(570 100)"><circle r="14"/><text>02</text></g>
+            <g class="badge" data-step="2" tabindex="0" transform="translate(420 196)"><circle r="14"/><text>03</text></g>
+            <g class="badge" data-step="3" tabindex="0" transform="translate(480 196)"><circle r="14"/><text>04</text></g>
+            <g class="badge" data-step="4" tabindex="0" transform="translate(145 300)"><circle r="14"/><text>05</text></g>
+            <g class="badge" data-step="5" tabindex="0" transform="translate(260 460)"><circle r="14"/><text>06</text></g>
+            <g class="badge" data-step="6" tabindex="0" transform="translate(520 460)"><circle r="14"/><text>07</text></g>
+            <g class="badge" data-step="7" tabindex="0" transform="translate(760 460)"><circle r="14"/><text>08</text></g>
+            <g class="badge" data-step="8" tabindex="0" transform="translate(30 300)"><circle r="14"/><text>09</text></g>
+          </svg>
+        </div>
+
+        <div class="legend">
+          <span class="agent"><i></i>主腦交接</span>
+          <span class="caller"><i></i>呼叫方 / lane</span>
+          <span class="measure"><i></i>送測與量測</span>
+          <span class="close"><i></i>close</span>
+          <span class="loop"><i></i>回下一輪</span>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+
+      <aside class="side" aria-live="polite">
+        <div class="step-id" id="step-id">01</div>
+        <h2 class="step-title" id="step-title">主腦讀 skill</h2>
+        <dl class="kv">
+          <div>
+            <dt>發送方</dt>
+            <dd id="step-from">呼叫方</dd>
+          </div>
+          <div>
+            <dt>接收方</dt>
+            <dd id="step-to">主腦</dd>
+          </div>
+          <div>
+            <dt>目的</dt>
+            <dd id="step-purpose">先讀 skill，再讀上一輪實測</dd>
+          </div>
+          <div>
+            <dt>帶上</dt>
+            <dd><div class="chip-row" id="step-payload"></div></dd>
+          </div>
+        </dl>
+        <p class="note" id="step-note">主腦決定五條互不重疊的 glob 和方向。</p>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const steps = [
+      {
+        id: "01",
+        title: "主腦讀 skill",
+        stage: "派工",
+        from: "呼叫方",
+        to: "主腦",
+        purpose: "先讀 skill，再讀上一輪實測",
+        payload: ["history.md", "skill"],
+        note: "主腦決定五條互不重疊的 glob 和方向。",
+        edges: ["e01"]
+      },
+      {
+        id: "02",
+        title: "寫回 history 摘要",
+        stage: "派工",
+        from: "呼叫方",
+        to: "history.md",
+        purpose: "留下跨輪可讀的實測摘要",
+        payload: ["latency_ms", "PASS/FAIL", "失敗原因"],
+        note: "下一輪主腦先讀這裡，避開已失敗的改法。",
+        edges: ["e02"]
+      },
+      {
+        id: "03",
+        title: "派給五條 lane",
+        stage: "改檔",
+        from: "呼叫方",
+        to: "L1–L5",
+        purpose: "各改自己 glob 內一處",
+        payload: ["direction", "globs", "hypothesis.txt"],
+        note: "lane 不准啟動伺服器，也不准改 measure。",
+        edges: ["e03"]
+      },
+      {
+        id: "04",
+        title: "lane 交回改動",
+        stage: "改檔",
+        from: "L1–L5",
+        to: "呼叫方",
+        purpose: "交回工作樹與假設",
+        payload: ["改動樹", "hypothesis.txt"],
+        note: "沒改到原始碼會同一輪重派一次。",
+        edges: ["e04"]
+      },
+      {
+        id: "05",
+        title: "送測前檢查",
+        stage: "檢查",
+        from: "呼叫方",
+        to: "submit",
+        purpose: "還原 glob 外改動；壞鍵打回",
+        payload: ["session_mode", "num_workers", "outside edits"],
+        note: "session-only 這類亂改會被打回；打回後仍壞就不送測。",
+        edges: ["e05"]
+      },
+      {
+        id: "06",
+        title: "各自量測",
+        stage: "量測",
+        from: "submit",
+        to: "serve",
+        purpose: "先量基座，再量候選",
+        payload: ["ticket", "30 samples", "P50 latency_ms"],
+        note: "合成延遲 = TTFT + TTFP + stage1_tpot × 25。",
+        edges: ["e06"]
+      },
+      {
+        id: "07",
+        title: "close 前清 unsettled",
+        stage: "合併",
+        from: "serve",
+        to: "close",
+        purpose: "unsettled 改成 rejected，不擋 PASS",
+        payload: ["PASS lanes", "FAIL/rejected"],
+        note: "否則一條起不來的 lane 會把整輪 PASS 一起擋掉。",
+        edges: ["e07"]
+      },
+      {
+        id: "08",
+        title: "疊 PASS 再量一次",
+        stage: "合併",
+        from: "close",
+        to: "結果",
+        purpose: "合併樹再量一次合成 P50",
+        payload: ["composed tree", "joint P50"],
+        note: "嚴格變快才晉升；否則保留原基座。",
+        edges: ["e08"]
+      },
+      {
+        id: "09",
+        title: "未滿 5 大輪就回去",
+        stage: "回圈",
+        from: "結果",
+        to: "主腦",
+        purpose: "計入 1/5，進入下一輪",
+        payload: ["completed++", "history.md"],
+        note: "滿 5 個大輪才結束這次 campaign。",
+        edges: ["e09"]
+      }
+    ];
+
+    const badges = [...document.querySelectorAll(".badge")];
+    const edges = Object.fromEntries([...document.querySelectorAll(".edge")].map((el) => [el.id, el]));
+    const payloadEl = document.getElementById("step-payload");
+    const timeline = document.getElementById("timeline");
+    let index = 0;
+    let showAll = true;
+    let timer = null;
+
+    const phases = [
+      { label: "派工", hint: "01–02", start: 0 },
+      { label: "改檔", hint: "03–04", start: 2 },
+      { label: "檢查", hint: "05", start: 4 },
+      { label: "量測", hint: "06", start: 5 },
+      { label: "合併", hint: "07–09", start: 6 }
+    ];
+
+    phases.forEach((phase) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.innerHTML = `<strong>${phase.label}</strong><span>${phase.hint}</span>`;
+      btn.addEventListener("click", () => select(phase.start, false));
+      timeline.appendChild(btn);
+    });
+
+    function render(step, all) {
+      document.getElementById("step-id").textContent = step.id;
+      document.getElementById("step-title").textContent = step.title;
+      document.getElementById("step-from").textContent = step.from;
+      document.getElementById("step-to").textContent = step.to;
+      document.getElementById("step-purpose").textContent = step.purpose;
+      document.getElementById("step-note").textContent = step.note;
+      payloadEl.innerHTML = "";
+      step.payload.forEach((item) => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = item;
+        payloadEl.appendChild(chip);
+      });
+
+      Object.values(edges).forEach((edge) => {
+        edge.classList.toggle("on", all || step.edges.includes(edge.id));
+      });
+      badges.forEach((badge, i) => {
+        badge.classList.toggle("on", !all && i === index);
+      });
+      document.getElementById("stage-label").textContent = all ? "全圖" : `${step.id} · ${step.stage}`;
+      document.getElementById("btn-all").classList.toggle("active", all);
+      [...timeline.children].forEach((btn, i) => {
+        const active =
+          !all &&
+          ((index <= 1 && i === 0) ||
+            (index >= 2 && index <= 3 && i === 1) ||
+            (index === 4 && i === 2) ||
+            (index === 5 && i === 3) ||
+            (index >= 6 && i === 4));
+        btn.classList.toggle("active", active);
+      });
+      document.getElementById("btn-prev").disabled = all ? true : index === 0;
+    }
+
+    function select(i, all) {
+      index = Math.max(0, Math.min(steps.length - 1, i));
+      showAll = !!all;
+      if (showAll) stopPlay();
+      render(steps[index], showAll);
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      document.getElementById("btn-play").textContent = "播放";
+    }
+
+    function startPlay() {
+      showAll = false;
+      render(steps[index], false);
+      document.getElementById("btn-play").textContent = "暫停";
+      timer = setInterval(() => {
+        if (index >= steps.length - 1) {
+          stopPlay();
+          return;
+        }
+        select(index + 1, false);
+      }, 1600);
+    }
+
+    badges.forEach((badge, i) => {
+      const activate = () => select(i, false);
+      badge.addEventListener("click", activate);
+      badge.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          activate();
+        }
+      });
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => select(index - 1, false));
+    document.getElementById("btn-next").addEventListener("click", () => {
+      if (showAll) select(0, false);
+      else if (index < steps.length - 1) select(index + 1, false);
+      else select(0, false);
+    });
+    document.getElementById("btn-all").addEventListener("click", () => select(index, true));
+    document.getElementById("btn-play").addEventListener("click", () => {
+      if (timer) stopPlay();
+      else startPlay();
+    });
+
+    select(0, true);
+  </script>
+</body>
+</html>
